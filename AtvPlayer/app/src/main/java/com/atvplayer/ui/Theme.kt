@@ -8,22 +8,22 @@ import androidx.compose.ui.graphics.Color
 
 /** Palette « app DVB pro » : fond nuit, verre sombre, accent cyan → indigo. */
 object Pal {
-    val Bg = Color(0xFF101318)
-    val Surface = Color(0xFF181C25)
-    val SurfaceHi = Color(0xFF232836)
-    val Accent = Color(0xFF3F8CFF)       // bleu des émissions, barres de progression
-    val Accent2 = Color(0xFF2F6FE0)
-    val Amber = Color(0xFFE8B94A)        // $ doré (chaîne cryptée lue), favoris
-    val Live = Color(0xFFE04848)
-    val Text = Color(0xFFF2F4F8)
-    val Muted = Color(0xFF9AA3B2)
-    val Panel = Color(0xE0121520)        // panneaux sombres translucides
-    val PanelDark = Color(0xF0101318)
-    val Glass = Color(0xE0121520)
-    val Bar = Color(0xEB181C25)
-    val Divider = Color(0x14FFFFFF)
+    val Bg = Color(0xFF000000)
+    val Surface = Color(0xFF0E0E0E)
+    val SurfaceHi = Color(0xFF1C1C1C)
+    val Accent = Color(0xFF1E88C7)       // bleu MetrixHD : sélection, barres, heures
+    val Accent2 = Color(0xFF176FA3)
+    val Amber = Color(0xFFF2C500)        // $ doré, favoris
+    val Live = Color(0xFFE5301F)
+    val Text = Color(0xFFFFFFFF)
+    val Muted = Color(0xFFAAB0B8)
+    val Panel = Color(0xC7000000)        // noir translucide (2 couches comme Metrix)
+    val PanelDark = Color(0xE0000000)
+    val Glass = Color(0xE0000000)
+    val Bar = Color(0xC7000000)
+    val Divider = Color(0x1AFFFFFF)
     val AccentBrush = Brush.horizontalGradient(listOf(Accent, Accent2))
-    val TileBrush = Brush.linearGradient(listOf(Color(0xFF2A2F3B), Color(0xFF1A1D26)))
+    val TileBrush = Brush.linearGradient(listOf(Color(0xFF2A2A2A), Color(0xFF1A1A1A)))
 }
 
 @Composable

@@ -41,7 +41,7 @@ fun Picon(api: OpenWebIfApi, ch: Channel, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val urls = remember(ch.ref, api) { api.piconUrls(ch) }
     var idx by remember(ch.ref, api) { mutableIntStateOf(0) }
-    Box(modifier.clip(RoundedCornerShape(9.dp)).background(Pal.TileBrush), contentAlignment = Alignment.Center) {
+    Box(modifier.background(Pal.TileBrush), contentAlignment = Alignment.Center) {
         if (idx < urls.size) {
             val url = urls[idx]
             val req = remember(url, api) {
@@ -61,10 +61,10 @@ fun Picon(api: OpenWebIfApi, ch: Channel, modifier: Modifier = Modifier) {
     }
 }
 
-val KeyRed = Color(0xFFE04848)
-val KeyGreen = Color(0xFF3CB46A)
-val KeyYellow = Color(0xFFE1B52E)
-val KeyBlue = Color(0xFF2F7FE0)
+val KeyRed = Color(0xFFE5301F)
+val KeyGreen = Color(0xFF4CAF2E)
+val KeyYellow = Color(0xFFF2C500)
+val KeyBlue = Color(0xFF1E88C7)
 
 /** Les 4 touches couleur, comme sur un récepteur : pastille de couleur + libellé. */
 @Composable
@@ -72,20 +72,20 @@ fun ColorKeys(
     onRed: () -> Unit, onGreen: () -> Unit, onYellow: () -> Unit, onBlue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        ColorKey(KeyRed, "AUDIO", onRed)
-        ColorKey(KeyGreen, "SOUS-TITRES", onGreen)
-        ColorKey(KeyYellow, "IMAGE", onYellow)
-        ColorKey(KeyBlue, "QUALITÉ", onBlue)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+        ColorKey(KeyRed, "Audio", onRed)
+        ColorKey(KeyGreen, "Sous-titres", onGreen)
+        ColorKey(KeyYellow, "Image", onYellow)
+        ColorKey(KeyBlue, "Qualité", onBlue)
     }
 }
 
 @Composable
 private fun ColorKey(color: Color, label: String, onClick: () -> Unit) {
     Row(Modifier.clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 40.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(color))
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = Color(0xFFE9ECF3), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+        Box(Modifier.size(22.dp).background(color))
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = Color.White, fontSize = 14.sp)
     }
 }
 

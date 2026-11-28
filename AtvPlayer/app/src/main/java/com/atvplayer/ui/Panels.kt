@@ -78,60 +78,49 @@ fun ChannelPanel(
     }
 
     Column(
-        Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()
-            .pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 30.dp, top = 16.dp, bottom = 10.dp),
+        Modifier.fillMaxHeight().fillMaxWidth(0.47f).background(Pal.PanelDark)
+            .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            // Bouquets
-            LazyColumn(Modifier.width(240.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Pal.Panel).padding(vertical = 6.dp)) {
-                items(vm.categories) { b ->
-                    val sel = b.ref == vm.selected?.ref
-                    Box(
-                        Modifier.fillMaxWidth().height(48.dp).clickable { vm.selectBouquet(b) }
-                            .background(if (sel) Brush.horizontalGradient(listOf(Color(0x593F8CFF), Color(0x143F8CFF))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (sel) Box(Modifier.width(4.dp).fillMaxHeight().background(Pal.Accent))
-                        Text(b.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (sel) Color.White else Color(0xFFAEB6C4),
-                            fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp))
-                    }
-                }
+        // En-tête noir : bouquet + heure
+        Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(vm.selected?.name?.removePrefix("★ ") ?: "Chaînes", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${list.size} chaînes", color = Pal.Muted, fontSize = 12.sp)
             }
-            // Chaînes
-            Column(Modifier.width(440.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Pal.Panel)) {
-                Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(vm.selected?.name ?: "Chaînes", color = Pal.Text, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${list.size} chaînes", color = Pal.Muted, fontSize = 12.sp)
-                    }
-                    IconButton({ searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Rechercher", tint = Pal.Muted) }
-                    IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser", tint = Pal.Muted) }
-                    IconButton(onOpenSettings) { Icon(Icons.Default.Settings, "Réglages", tint = Pal.Muted) }
-                    Text(clock, color = Pal.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-                }
-                if (searching) {
-                    OutlinedTextField(
-                        query, { query = it }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
-                        shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-                    )
-                }
-                vm.error?.let { Text("Erreur : $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
-                if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pal.Accent)
-                LazyColumn(Modifier.weight(1f), state = state) {
-                    items(list, key = { it.ref + it.number }) { ch ->
-                        val fav = vm.isFavorite(ch)
-                        SkinRow(vm, ch, ch.ref == vm.current?.ref, showProgress = true, nowSec = nowSec,
-                            trailing = {
-                                Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Pal.Amber else Pal.Muted,
-                                    modifier = Modifier.size(34.dp).clickable { vm.toggleFavorite(ch) }.padding(5.dp))
-                            },
-                        ) { if (ch.ref == vm.current?.ref) vm.showList = false else vm.play(ch) }
-                    }
+            IconButton({ searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Rechercher", tint = Pal.Muted) }
+            IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser", tint = Pal.Muted) }
+            IconButton(onOpenSettings) { Icon(Icons.Default.Settings, "Réglages", tint = Pal.Muted) }
+            Text(clock, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 8.dp))
+        }
+        // Onglets : bouquets
+        LazyRow(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A))) {
+            items(vm.categories) { b ->
+                val sel = b.ref == vm.selected?.ref
+                Column(Modifier.clickable { vm.selectBouquet(b) }) {
+                    Text(b.name.removePrefix("★ "), maxLines = 1, color = if (sel) Color.White else Pal.Muted, fontSize = 15.sp,
+                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (sel) Pal.Accent else Color.Transparent))
                 }
             }
         }
-        ColorKeys(onRed, onGreen, onYellow, onBlue, Modifier.padding(top = 8.dp))
+        if (searching) {
+            OutlinedTextField(
+                query, { query = it }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+        }
+        vm.error?.let { Text("Erreur : $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+        if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pal.Accent)
+        LazyColumn(Modifier.weight(1f), state = state) {
+            items(list, key = { it.ref + it.number }) { ch ->
+                SkinRow(vm, ch, ch.ref == vm.current?.ref, nowSec, vm.isFavorite(ch), { vm.toggleFavorite(ch) }) {
+                    if (ch.ref == vm.current?.ref) vm.showList = false else vm.play(ch)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+            ColorKeys(onRed, onGreen, onYellow, onBlue)
+        }
     }
 }
 

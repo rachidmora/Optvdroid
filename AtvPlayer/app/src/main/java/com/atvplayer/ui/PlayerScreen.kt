@@ -113,6 +113,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 KeyEvent.KEYCODE_PROG_GREEN -> { toggle(Panel.Subs); true }
                 KeyEvent.KEYCODE_PROG_YELLOW -> { toggle(Panel.Image); true }
                 KeyEvent.KEYCODE_PROG_BLUE -> { toggle(Panel.Quality); true }
+                KeyEvent.KEYCODE_INFO -> { showBar = !showBar; barTick++; true }
                 KeyEvent.KEYCODE_CHANNEL_UP -> { vm.zap(+1); true }
                 KeyEvent.KEYCODE_CHANNEL_DOWN -> { vm.zap(-1); true }
                 KeyEvent.KEYCODE_DPAD_UP -> if (!vm.showList && panel == Panel.None) { vm.zap(+1); true } else false
@@ -185,12 +186,6 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         SubtitleOverlay(subs)
         LiveSubsOverlay(controller.live, subs)
 
-        // Liste de zapping (voisines de la chaîne) + grande barre d'infos
-        AnimatedVisibility(
-            showBar && !vm.showList && panel == Panel.None,
-            Modifier.align(Alignment.TopStart).padding(start = 30.dp, top = 18.dp),
-            enter = fadeIn(), exit = fadeOut(),
-        ) { ZapList(vm, nowSec) }
         AnimatedVisibility(
             showBar && !vm.showList && panel == Panel.None,
             Modifier.align(Alignment.BottomCenter),
@@ -202,6 +197,11 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 onYellow = { toggle(Panel.Image) }, onBlue = { toggle(Panel.Quality) },
                 onList = { vm.showList = true },
             )
+        }
+
+        // Horloge en haut à droite, comme sur le récepteur
+        if (showBar && !vm.showList && panel == Panel.None) {
+            Text(fmtTime(nowSec), color = Color.White, fontSize = 38.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 30.dp, top = 12.dp))
         }
 
         // Liste des chaînes : moitié gauche de l'écran, par-dessus la vidéo
@@ -218,57 +218,12 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             )
         }
 
-        // Fiche du programme en cours, à droite de la liste
-        AnimatedVisibility(
-            vm.showList && panel == Panel.None, Modifier.align(Alignment.TopEnd),
-            enter = fadeIn(), exit = fadeOut(),
-        ) { ch?.let { DetailsCard(vm, it, nowSec) } }
-
         // Panneaux de réglage (à droite)
         AnimatedVisibility(
             panel != Panel.None, Modifier.align(Alignment.CenterEnd),
             enter = slideInHorizontally { it } + fadeIn(), exit = slideOutHorizontally { it } + fadeOut(),
         ) {
             SidePanel(panel, controller, subs, vm.current?.let { vm.now[it.key]?.begin }, onClose = { panel = Panel.None })
-        }
-    }
-}
-
-@Composable
-private fun DetailsCard(vm: MainViewModel, ch: Channel, nowSec: Long) {
-    val now = vm.now[ch.key]
-    val next = vm.next[ch.key]
-    val poster = now?.title?.let { vm.posters[it] }
-    LaunchedEffect(now?.title) { now?.title?.let { vm.ensurePoster(it) } }
-    Column(
-        Modifier.padding(end = 30.dp, top = 16.dp).width(430.dp).clip(RoundedCornerShape(8.dp)).background(Pal.Panel).padding(18.dp),
-    ) {
-        Row {
-            if (poster != null) {
-                AsyncImage(
-                    model = poster, contentDescription = now?.title, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(width = 92.dp, height = 136.dp).clip(RoundedCornerShape(14.dp)),
-                )
-                Spacer(Modifier.width(16.dp))
-            }
-            Column(Modifier.weight(1f)) {
-                Text("${ch.number} · ${ch.name}".uppercase(), color = Pal.Accent2.copy(alpha = 1f), fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
-                if (now != null) {
-                    Text(now.title, color = Pal.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
-                    Text("${fmtTime(now.begin)} – ${fmtTime(now.end)} · ${now.remainingMin(nowSec)} min restantes", color = Pal.Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
-                    if (now.description.isNotBlank()) Text(now.description, color = Color(0xFFB7C0D8), fontSize = 13.sp, maxLines = 4,
-                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                } else Text("Pas d'informations EPG", color = Pal.Muted, fontSize = 16.sp, modifier = Modifier.padding(top = 6.dp))
-            }
-        }
-        if (next != null) {
-            Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Text("ENSUITE", color = Pal.Accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                Spacer(Modifier.width(10.dp))
-                Text("${fmtTime(next.begin)}  ${next.title}", color = Pal.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
         }
     }
 }
