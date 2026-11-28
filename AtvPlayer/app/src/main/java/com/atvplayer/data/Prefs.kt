@@ -114,4 +114,8 @@ class Prefs(ctx: Context) {
     var uiScale: Float
         get() = sp.getFloat("uiScale", 1f)
         set(v) { sp.edit().putFloat("uiScale", v).apply() }
+    /** Mémoire des chaînes : clé → g (cryptée, lue) / w (cryptée, non lue) / c (en clair). Format « clé=x;clé=x ». */
+    var encMap: String
+        get() = sp.getString("encMap", "") ?: ""
+        set(v) { sp.edit().putString("encMap", v).apply() }
 }

@@ -24,6 +24,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     var favorites by mutableStateOf(prefs.loadFavorites()); private set
 
+    /** Mémoire du cryptage par chaîne (pour le $ dans la liste) : g = cryptée et lue, w = cryptée non lue, c = en clair. */
+    var enc by mutableStateOf(prefs.encMap.split(";").mapNotNull { e -> e.split("=").takeIf { it.size == 2 && it[1].isNotEmpty() }?.let { it[0] to it[1][0] } }.toMap()); private set
+    fun markEnc(ch: Channel, v: Char) {
+        if (enc[ch.key] == v) return
+        enc = enc + (ch.key to v)
+        prefs.encMap = enc.entries.joinToString(";") { "${it.key}=${it.value}" }
+    }
+
     /** Favoris, puis bouquets, puis satellites. */
     val categories: List<Bouquet> get() = listOf(Bouquet.Favorites) + bouquets + satellites
     fun isFavorite(ch: Channel) = favorites.any { it.key == ch.key }

@@ -21,6 +21,17 @@ import kotlin.concurrent.thread
 // ======================================================================
 //  Décodeur de sous-titres télétexte EBU (DVB) lus dans un flux MPEG-TS
 // ======================================================================
+/** Ce que dit le PMT d'une chaîne : cryptage, audio, sous-titres. */
+data class StreamInfo(val cas: List<String>, val ac3: Boolean, val hevc: Boolean, val ttx: Boolean, val dvbSub: Boolean) {
+    val crypted: Boolean get() = cas.isNotEmpty()
+}
+
+fun caName(id: Int): String = when (id shr 8) {
+    0x01 -> "SECA"; 0x05 -> "Via"; 0x06 -> "Irdeto"; 0x09 -> "NDS"; 0x0B -> "Cnx"; 0x0D -> "Crypt"
+    0x17 -> "Beta"; 0x18 -> "Nagra"; 0x26 -> "BISS"; 0x4A -> "DRE"; 0x0E -> "PowerVu"; 0x4B -> "Tongfang"
+    else -> "CA%04X".format(id)
+}
+
 data class SubPage(val lang: String, val type: Int, val page: Int) {
     val label: String get() = "%s %X%s".format(lang.uppercase(), page, if (type == 5) " (malentendants)" else "")
 }
@@ -31,7 +42,9 @@ class TeletextDecoder(
     private val onPages: (List<SubPage>) -> Unit,
     private val onDvbStreams: (List<DvbStream>) -> Unit = {},
     private val onDvbPes: (DvbStream, ByteArray) -> Unit = { _, _ -> },
+    private val onStreamInfo: (StreamInfo) -> Unit = {},
 ) {
+    fun totalBytes(): Long = nBytes
     private var dvb = mapOf<Int, DvbStream>()
     private val dvbBuf = HashMap<Int, ByteArray>()
 
@@ -176,7 +189,19 @@ class TeletextDecoder(
         val found = ArrayList<SubPage>()
         var pidOfTtx = -1; var anyTtx = false
         val dv = ArrayList<DvbStream>()
+        val cas = LinkedHashSet<String>(); var ac3 = false; var hevc = false
+        run {
+            var q = 12
+            while (q + 2 <= 12 + pil && q + 2 <= s.size) {
+                val t = s[q].toInt() and 0xFF; val l = s[q + 1].toInt() and 0xFF
+                if (t == 0x09 && l >= 4 && q + 4 <= s.size) cas.add(caName(((s[q + 2].toInt() and 0xFF) shl 8) or (s[q + 3].toInt() and 0xFF)))
+                q += 2 + l
+            }
+        }
         while (i + 5 <= s.size - 4) {
+            val stype = s[i].toInt() and 0xFF
+            if (stype == 0x81 || stype == 0x87) ac3 = true
+            if (stype == 0x24) hevc = true
             val pid = ((s[i + 1].toInt() and 0x1F) shl 8) or (s[i + 2].toInt() and 0xFF)
             val esLen = ((s[i + 3].toInt() and 0x0F) shl 8) or (s[i + 4].toInt() and 0xFF)
             var d = i + 5
@@ -196,6 +221,8 @@ class TeletextDecoder(
                         k += 5
                     }
                 }
+                if (tag == 0x09 && len >= 4 && d + 4 <= s.size) cas.add(caName(((s[d + 2].toInt() and 0xFF) shl 8) or (s[d + 3].toInt() and 0xFF)))
+                if (tag == 0x6A || tag == 0x7A) ac3 = true
                 if (tag == 0x59) {
                     var k = d + 2
                     while (k + 8 <= d + 2 + len && k + 8 <= s.size) {
@@ -213,6 +240,7 @@ class TeletextDecoder(
         candidates = found
         onPages(found)
         dvb = dv.associateBy { it.pid }; onDvbStreams(dv)
+        onStreamInfo(StreamInfo(cas.toList(), ac3, hevc, anyTtx, dv.isNotEmpty()))
         when {
             found.isNotEmpty() -> {
                 targets = if (forcedPage != 0) setOf(forcedPage) else found.map { it.page }.toSet()
@@ -388,16 +416,20 @@ class LiveSubs(private val prefs: Prefs) {
     private var dvbTask: Runnable? = null
 
     private val decoder = TeletextDecoder(
-        onPage = { t -> main.post { if (source != 2) { if (t.isNotBlank()) source = 1; onPage(t) } } },
-        onInfo = { t -> main.post { status = t } },
+        onPage = { t -> main.post { if (ready && source != 2) { if (t.isNotBlank()) source = 1; onPage(t) } } },
+        onInfo = { t -> main.post { if (ready) status = t } },
         onPages = { l -> main.post { pages = l } },
         onDvbStreams = { l -> main.post { dvbStreams = l } },
         onDvbPes = { st, pes -> dvbPes(st, pes) },
+        onStreamInfo = { i -> main.post { info = i } },
     )
+    /** Infos du PMT (cryptage, AC3…) : lues pour toutes les chaînes, même sans traduction. */
+    var info by mutableStateOf<StreamInfo?>(null); private set
+    fun bytes(): Long = synchronized(decoder) { decoder.totalBytes() }
 
     // Appelé sous le verrou du décodeur, depuis le fil du relais
     private fun dvbPes(st: DvbStream, pes: ByteArray) {
-        if (source == 1) return
+        if (!ready || source == 1) return
         if (chosenDvb != 0 && st.pid != chosenDvb) return
         if (activeDvb != 0 && st.pid != activeDvb) return
         val dec = dvbDecoders.getOrPut(st.pid) { DvbSubDecoder(st) { bmp -> dvbImage(st, bmp) } }
@@ -429,10 +461,12 @@ class LiveSubs(private val prefs: Prefs) {
     /** Renvoie l'URL à donner à VLC : le relais local si la traduction est active, sinon l'URL d'origine. */
     fun wrap(url: String): String {
         clearNow()
-        if (!ready) { relay.stop(); if (enabled) status = "Clé DeepL manquante"; return url }
+        info = null
+        if (!url.startsWith("http")) { relay.stop(); return url }
+        if (!ready) status = if (enabled) "Clé DeepL manquante" else ""
         synchronized(decoder) { decoder.reset(); decoder.forcedPage = page; dvbDecoders.clear() }
         source = 0; activeDvb = 0; dvbImages = 0; dvbLast = ""; dvbStreams = emptyList(); chosenDvb = 0
-        status = "Recherche du télétexte…"; pages = emptyList(); chosenPage = 0
+        if (ready) status = "Recherche du télétexte…"; pages = emptyList(); chosenPage = 0
         return relay.start(url)
     }
 

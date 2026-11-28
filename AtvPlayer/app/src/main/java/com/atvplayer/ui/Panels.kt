@@ -78,103 +78,60 @@ fun ChannelPanel(
     }
 
     Column(
-        Modifier.fillMaxHeight().fillMaxWidth(0.5f)
-            .background(Pal.Panel)
-            .statusBarsPadding().navigationBarsPadding()
+        Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding()
             .pointerInput(Unit) { detectTapGestures { } }
-            .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(start = 30.dp, top = 16.dp, bottom = 10.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(vm.selected?.name ?: "Chaînes", color = Pal.Text, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${list.size} chaînes", color = Pal.Muted, fontSize = 12.sp)
-            }
-            IconButton({ searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Rechercher", tint = Pal.Muted) }
-            IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser", tint = Pal.Muted) }
-            IconButton(onOpenSettings) { Icon(Icons.Default.Settings, "Réglages", tint = Pal.Muted) }
-            Spacer(Modifier.width(4.dp))
-            Text(clock, color = Pal.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        }
-        if (searching) {
-            OutlinedTextField(
-                query, { query = it }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
-                shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(vm.categories) { b ->
-                val sel = b.ref == vm.selected?.ref
-                Box(
-                    Modifier.clip(RoundedCornerShape(50))
-                        .background(if (sel) Pal.AccentBrush else Brush.horizontalGradient(listOf(Color(0x14FFFFFF), Color(0x14FFFFFF))))
-                        .clickable { vm.selectBouquet(b) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Text(b.name, maxLines = 1, color = if (sel) Color(0xFF04121A) else Pal.Muted,
-                        fontSize = 13.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold)
-                }
-            }
-        }
-        vm.error?.let { Text("Erreur : $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp) }
-        if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pal.Accent)
-
-        LazyColumn(Modifier.weight(1f), state = state, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            items(list, key = { it.ref + it.number }) { ch -> ChannelRow(vm, ch, nowSec) }
-        }
-        ColorKeys(onRed, onGreen, onYellow, onBlue)
-    }
-}
-
-@Composable
-private fun ChannelRow(vm: MainViewModel, ch: Channel, nowSec: Long) {
-    val now = vm.now[ch.key]
-    val next = vm.next[ch.key]
-    val playing = ch.ref == vm.current?.ref
-    val fav = vm.isFavorite(ch)
-    val shape = RoundedCornerShape(18.dp)
-    LaunchedEffect(ch.key, vm.selected?.ref) { vm.ensureEpg(ch) }
-    Row(
-        Modifier.fillMaxWidth().clip(shape)
-            .background(if (playing) Brush.horizontalGradient(listOf(Color(0x2E22D3EE), Color(0x1F6366F1))) else Brush.horizontalGradient(listOf(Color(0x0DFFFFFF), Color(0x0DFFFFFF))))
-            .then(if (playing) Modifier.border(BorderStroke(1.5.dp, Pal.Accent), shape) else Modifier)
-            .clickable { if (playing) vm.showList = false else vm.play(ch) }
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("${ch.number}", color = if (playing) Pal.Accent else Pal.Muted, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.width(30.dp))
-        Picon(vm.api, ch, Modifier.size(width = 84.dp, height = 54.dp))
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(ch.name, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                qualityOf(ch.name)?.let { Spacer(Modifier.width(8.dp)); Badge(it, it == "4K") }
-                if (playing) {
-                    Spacer(Modifier.width(8.dp))
-                    Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Pal.Live).padding(horizontal = 6.dp, vertical = 1.dp)) {
-                        Text("LIVE", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            // Bouquets
+            LazyColumn(Modifier.width(240.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Pal.Panel).padding(vertical = 6.dp)) {
+                items(vm.categories) { b ->
+                    val sel = b.ref == vm.selected?.ref
+                    Box(
+                        Modifier.fillMaxWidth().height(48.dp).clickable { vm.selectBouquet(b) }
+                            .background(if (sel) Brush.horizontalGradient(listOf(Color(0x593F8CFF), Color(0x143F8CFF))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (sel) Box(Modifier.width(4.dp).fillMaxHeight().background(Pal.Accent))
+                        Text(b.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (sel) Color.White else Color(0xFFAEB6C4),
+                            fontSize = 18.sp, modifier = Modifier.padding(horizontal = 20.dp))
                     }
                 }
             }
-            if (now != null) {
-                Text(now.title, color = Color(0xFFD3DBEE), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-                LinearProgressIndicator(
-                    progress = { now.progress(nowSec) },
-                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
-                    color = Pal.Accent, trackColor = Color(0x1FFFFFFF),
-                )
-                if (next != null) Text("${fmtTime(next.begin)}  ${next.title}", color = Pal.Muted, fontSize = 12.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
-            } else {
-                Text("Pas d'EPG", color = Pal.Muted, fontSize = 12.sp)
+            // Chaînes
+            Column(Modifier.width(440.dp).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(Pal.Panel)) {
+                Row(Modifier.padding(start = 16.dp, end = 6.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(vm.selected?.name ?: "Chaînes", color = Pal.Text, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${list.size} chaînes", color = Pal.Muted, fontSize = 12.sp)
+                    }
+                    IconButton({ searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Rechercher", tint = Pal.Muted) }
+                    IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser", tint = Pal.Muted) }
+                    IconButton(onOpenSettings) { Icon(Icons.Default.Settings, "Réglages", tint = Pal.Muted) }
+                    Text(clock, color = Pal.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+                }
+                if (searching) {
+                    OutlinedTextField(
+                        query, { query = it }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
+                        shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    )
+                }
+                vm.error?.let { Text("Erreur : $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
+                if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pal.Accent)
+                LazyColumn(Modifier.weight(1f), state = state) {
+                    items(list, key = { it.ref + it.number }) { ch ->
+                        val fav = vm.isFavorite(ch)
+                        SkinRow(vm, ch, ch.ref == vm.current?.ref, showProgress = true, nowSec = nowSec,
+                            trailing = {
+                                Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Pal.Amber else Pal.Muted,
+                                    modifier = Modifier.size(34.dp).clickable { vm.toggleFavorite(ch) }.padding(5.dp))
+                            },
+                        ) { if (ch.ref == vm.current?.ref) vm.showList = false else vm.play(ch) }
+                    }
+                }
             }
         }
-        IconButton({ vm.toggleFavorite(ch) }) {
-            Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Pal.Amber else Pal.Muted)
-        }
+        ColorKeys(onRed, onGreen, onYellow, onBlue, Modifier.padding(top = 8.dp))
     }
 }
 
@@ -189,7 +146,7 @@ fun SidePanel(panel: Panel, c: PlayerController, subs: SubtitleEngine, eventBegi
         Panel.Audio -> "Audio"; Panel.Subs -> "Sous-titres"; Panel.Image -> "Image"; else -> "Qualité"
     }
     Column(
-        Modifier.padding(14.dp).fillMaxHeight().width(420.dp).clip(RoundedCornerShape(26.dp)).background(Pal.Glass)
+        Modifier.padding(14.dp).fillMaxHeight().width(420.dp).clip(RoundedCornerShape(8.dp)).background(Pal.Glass)
             .statusBarsPadding().navigationBarsPadding()
             .pointerInput(Unit) { detectTapGestures { } }
             .verticalScroll(rememberScrollState())

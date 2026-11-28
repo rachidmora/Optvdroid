@@ -80,6 +80,14 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     val ch = vm.current
     LaunchedEffect(ch?.ref, vm.api) { ch?.let { controller.play(vm.api.streamUrl(it)) } }
     LaunchedEffect(ch?.ref) { subs.clear() }
+    // Mémorise le cryptage de la chaîne : $ doré = cryptée et lue, $ blanc = cryptée sans image, rien = en clair
+    val sinfo = controller.live.info
+    LaunchedEffect(ch?.ref, sinfo, controller.videoReady, controller.noSignal) {
+        val c0 = ch ?: return@LaunchedEffect
+        if (sinfo == null) return@LaunchedEffect
+        if (sinfo.crypted) { if (controller.videoReady) vm.markEnc(c0, 'g') else if (controller.noSignal) vm.markEnc(c0, 'w') }
+        else if (controller.videoReady) vm.markEnc(c0, 'c')
+    }
     var panel by remember { mutableStateOf(Panel.None) }
     var showBar by remember { mutableStateOf(false) }
     var barTick by remember { mutableIntStateOf(0) }
@@ -177,14 +185,19 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         SubtitleOverlay(subs)
         LiveSubsOverlay(controller.live, subs)
 
-        // Infobar moderne (liste fermée)
+        // Liste de zapping (voisines de la chaîne) + grande barre d'infos
+        AnimatedVisibility(
+            showBar && !vm.showList && panel == Panel.None,
+            Modifier.align(Alignment.TopStart).padding(start = 30.dp, top = 18.dp),
+            enter = fadeIn(), exit = fadeOut(),
+        ) { ZapList(vm, nowSec) }
         AnimatedVisibility(
             showBar && !vm.showList && panel == Panel.None,
             Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
-            if (ch != null) InfoBar(vm, ch, nowSec, controller.audioTracks.size, controller.subTracks.count { it.id >= 0 },
+            if (ch != null) SkinInfoBar(vm, ch, nowSec, controller, controller.live,
                 onRed = { toggle(Panel.Audio) }, onGreen = { toggle(Panel.Subs) },
                 onYellow = { toggle(Panel.Image) }, onBlue = { toggle(Panel.Quality) },
                 onList = { vm.showList = true },
@@ -207,7 +220,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
 
         // Fiche du programme en cours, à droite de la liste
         AnimatedVisibility(
-            vm.showList && panel == Panel.None, Modifier.align(Alignment.CenterEnd),
+            vm.showList && panel == Panel.None, Modifier.align(Alignment.TopEnd),
             enter = fadeIn(), exit = fadeOut(),
         ) { ch?.let { DetailsCard(vm, it, nowSec) } }
 
@@ -228,7 +241,7 @@ private fun DetailsCard(vm: MainViewModel, ch: Channel, nowSec: Long) {
     val poster = now?.title?.let { vm.posters[it] }
     LaunchedEffect(now?.title) { now?.title?.let { vm.ensurePoster(it) } }
     Column(
-        Modifier.padding(end = 24.dp).fillMaxWidth(0.42f).clip(RoundedCornerShape(24.dp)).background(Pal.Panel).padding(18.dp),
+        Modifier.padding(end = 30.dp, top = 16.dp).width(430.dp).clip(RoundedCornerShape(8.dp)).background(Pal.Panel).padding(18.dp),
     ) {
         Row {
             if (poster != null) {
@@ -255,102 +268,6 @@ private fun DetailsCard(vm: MainViewModel, ch: Channel, nowSec: Long) {
                 Text("ENSUITE", color = Pal.Accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
                 Spacer(Modifier.width(10.dp))
                 Text("${fmtTime(next.begin)}  ${next.title}", color = Pal.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-        }
-    }
-}
-
-@Composable
-private fun InfoBar(
-    vm: MainViewModel,
-    ch: Channel,
-    nowSec: Long,
-    audioCount: Int,
-    subCount: Int,
-    onRed: () -> Unit, onGreen: () -> Unit, onYellow: () -> Unit, onBlue: () -> Unit,
-    onList: () -> Unit,
-) {
-    val now = vm.now[ch.key]
-    val next = vm.next[ch.key]
-    val poster = now?.title?.let { vm.posters[it] }
-    LaunchedEffect(now?.title) { now?.title?.let { vm.ensurePoster(it) } }
-    val shape = RoundedCornerShape(26.dp)
-
-    Column(
-        Modifier.navigationBarsPadding().padding(horizontal = 30.dp, vertical = 22.dp)
-            .fillMaxWidth().clip(shape).background(Pal.Glass).border(1.dp, Color(0x1AFFFFFF), shape)
-            .padding(horizontal = 26.dp, vertical = 20.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            if (poster != null) {
-                AsyncImage(
-                    model = poster, contentDescription = now?.title, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(width = 112.dp, height = 168.dp).clip(RoundedCornerShape(16.dp))
-                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(16.dp)),
-                )
-            } else {
-                Picon(vm.api, ch, Modifier.size(width = 132.dp, height = 84.dp))
-            }
-            Spacer(Modifier.width(22.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.clip(RoundedCornerShape(9.dp)).background(Pal.AccentBrush).padding(horizontal = 11.dp, vertical = 3.dp)) {
-                        Text("${ch.number}", color = Color(0xFF04121A), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    if (poster != null) { Picon(vm.api, ch, Modifier.size(width = 58.dp, height = 36.dp)); Spacer(Modifier.width(10.dp)) }
-                    Text(ch.name, color = Pal.Text, fontWeight = FontWeight.Bold, fontSize = 17.sp,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        qualityOf(ch.name)?.let { Badge(it, true) }
-                        if (audioCount > 1) Badge("AUDIO ×$audioCount")
-                        if (subCount > 0) Badge("SUB")
-                    }
-                    Spacer(Modifier.width(14.dp))
-                    Text(fmtTime(nowSec), color = Pal.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                }
-                Spacer(Modifier.height(8.dp))
-                if (now != null) {
-                    Text(now.title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.ExtraBold,
-                        maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(8.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(fmtTime(now.begin), color = Color(0xFFC9D2E8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        LinearProgressIndicator(
-                            progress = { now.progress(nowSec) },
-                            modifier = Modifier.weight(1f).padding(horizontal = 14.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
-                            color = Pal.Accent, trackColor = Color(0x26FFFFFF),
-                        )
-                        Text("${fmtTime(now.end)}   ", color = Color(0xFFC9D2E8), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Text("${now.remainingMin(nowSec)} min restantes", color = Pal.Accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                    }
-                    if (now.description.isNotBlank()) {
-                        Text(now.description, color = Color(0xFFB7C0D8), fontSize = 14.sp, maxLines = 3,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
-                    }
-                } else {
-                    Text("Pas d'informations EPG", color = Pal.Muted, fontSize = 18.sp)
-                }
-                if (next != null) {
-                    Row(
-                        Modifier.padding(top = 10.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x14FFFFFF)).padding(horizontal = 14.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("ENSUITE", color = Pal.Accent, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-                        Spacer(Modifier.width(12.dp))
-                        Text("${fmtTime(next.begin)}  ${next.title}", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                }
-            }
-        }
-        Box(Modifier.padding(top = 14.dp).fillMaxWidth().height(1.dp).background(Pal.Divider))
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ColorKeys(onRed, onGreen, onYellow, onBlue)
-            Spacer(Modifier.weight(1f))
-            if (vm.posterError != null) Text(vm.posterError ?: "", color = Pal.Muted, fontSize = 12.sp)
-            Box(Modifier.clickable(onClick = onList).padding(8.dp)) {
-                Text("☰  Chaînes", color = Pal.Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             }
         }
     }

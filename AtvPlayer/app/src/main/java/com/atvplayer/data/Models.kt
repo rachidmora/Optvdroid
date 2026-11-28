@@ -48,3 +48,19 @@ data class ImageSettings(
 
 /** Source audio IP enregistrée par l'utilisateur (ex. commentaire d'un match). */
 data class AudioSource(val name: String, val url: String)
+
+/** Position orbitale lue dans la référence du service (namespace) : « 19,2°E », « 0,8°O »… ; null pour câble/terrestre/IPTV. */
+fun satPosition(ref: String): String? {
+    val ns = ref.split(":").getOrNull(6)?.toLongOrNull(16) ?: return null
+    val orb = ((ns shr 16) and 0xFFFF).toInt()
+    if (orb == 0 || orb > 3600) return null
+    val west = orb > 1800
+    val v = if (west) 3600 - orb else orb
+    val name = when (orb) {
+        192 -> "Astra 1"; 282 -> "Astra 2"; 235 -> "Astra 3"; 130 -> "Hot Bird"; 90 -> "Eutelsat 9"; 160 -> "Eutelsat 16"
+        260 -> "Badr"; 3592 -> "Thor"; 3530 -> "Nilesat"; 3560 -> "Atlantic Bird"; 70 -> "Eutelsat 7"; 100 -> "Eutelsat 10"; 360 -> "Eutelsat 36"
+        else -> ""
+    }
+    val pos = "%d,%d°%s".format(v / 10, v % 10, if (west) "O" else "E")
+    return if (name.isEmpty()) pos else "$pos · $name"
+}

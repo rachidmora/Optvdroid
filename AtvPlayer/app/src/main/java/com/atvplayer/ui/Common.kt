@@ -41,7 +41,7 @@ fun Picon(api: OpenWebIfApi, ch: Channel, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
     val urls = remember(ch.ref, api) { api.piconUrls(ch) }
     var idx by remember(ch.ref, api) { mutableIntStateOf(0) }
-    Box(modifier.clip(RoundedCornerShape(14.dp)).background(Pal.TileBrush), contentAlignment = Alignment.Center) {
+    Box(modifier.clip(RoundedCornerShape(9.dp)).background(Pal.TileBrush), contentAlignment = Alignment.Center) {
         if (idx < urls.size) {
             val url = urls[idx]
             val req = remember(url, api) {
@@ -61,35 +61,40 @@ fun Picon(api: OpenWebIfApi, ch: Channel, modifier: Modifier = Modifier) {
     }
 }
 
-val KeyRed = Color(0xFFEF4444)
-val KeyGreen = Color(0xFF22C55E)
-val KeyYellow = Color(0xFFFACC15)
-val KeyBlue = Color(0xFF3B82F6)
+val KeyRed = Color(0xFFE04848)
+val KeyGreen = Color(0xFF3CB46A)
+val KeyYellow = Color(0xFFE1B52E)
+val KeyBlue = Color(0xFF2F7FE0)
 
-/** Les 4 touches couleur : rouge=Audio, vert=Sous-titres, jaune=Image, bleu=Qualité. */
+/** Les 4 touches couleur, comme sur un récepteur : pastille de couleur + libellé. */
 @Composable
 fun ColorKeys(
     onRed: () -> Unit, onGreen: () -> Unit, onYellow: () -> Unit, onBlue: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        ColorKey(KeyRed, Color.White, "Audio", Icons.Default.VolumeUp, onRed)
-        ColorKey(KeyGreen, Color.White, "Sous-titres", Icons.Default.ClosedCaption, onGreen)
-        ColorKey(KeyYellow, Color(0xFF1A1400), "Image", Icons.Default.WbSunny, onYellow)
-        ColorKey(KeyBlue, Color.White, "Qualité", Icons.Default.Tune, onBlue)
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        ColorKey(KeyRed, "AUDIO", onRed)
+        ColorKey(KeyGreen, "SOUS-TITRES", onGreen)
+        ColorKey(KeyYellow, "IMAGE", onYellow)
+        ColorKey(KeyBlue, "QUALITÉ", onBlue)
     }
 }
 
 @Composable
-private fun ColorKey(color: Color, fg: Color, label: String, icon: ImageVector, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(12.dp)).background(color).clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, tint = fg, modifier = Modifier.size(18.dp))
+private fun ColorKey(color: Color, label: String, onClick: () -> Unit) {
+    Row(Modifier.clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(width = 40.dp, height = 14.dp).clip(RoundedCornerShape(2.dp)).background(color))
         Spacer(Modifier.width(8.dp))
-        Text(label, color = fg, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Color(0xFFE9ECF3), fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.4.sp)
+    }
+}
+
+/** Pastille « $ » des chaînes cryptées : dorée = lue sans problème, blanche = cryptée et non déchiffrée. */
+@Composable
+fun Coin(ok: Boolean, size: androidx.compose.ui.unit.Dp = 19.dp) {
+    val c = if (ok) Pal.Amber else Color(0xFFD9DDE6)
+    Box(Modifier.size(size).border(2.dp, c, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+        Text("$", color = c, fontSize = (size.value * 0.6f).sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 

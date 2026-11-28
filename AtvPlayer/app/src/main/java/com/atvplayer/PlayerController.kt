@@ -87,6 +87,7 @@ class PlayerController(private val appCtx: Context, private val prefs: Prefs) {
     var error by mutableStateOf(false); private set
     /** Première image affichée ? (sinon écran noir, comme sur un vrai récepteur) */
     var videoReady by mutableStateOf(false); private set
+    var videoHeight by mutableStateOf(0); private set
     /** Aucun flux exploitable : on affiche « PAS DE SIGNAL ». */
     var noSignal by mutableStateOf(false); private set
     private val watchdog = Runnable { if (!videoReady) noSignal = true }
@@ -133,6 +134,7 @@ class PlayerController(private val appCtx: Context, private val prefs: Prefs) {
 
     private fun markReady() {
         videoReady = true; noSignal = false; error = false
+        main.postDelayed({ videoHeight = try { mp.currentVideoTrack?.height ?: 0 } catch (_: Throwable) { 0 } }, 1200)
         main.removeCallbacks(watchdog)
     }
 
@@ -182,7 +184,7 @@ class PlayerController(private val appCtx: Context, private val prefs: Prefs) {
     private fun startMain(url: String) {
         lastUrl = url
         error = false; buffering = true
-        videoReady = false; noSignal = false
+        videoReady = false; noSignal = false; videoHeight = 0
         main.removeCallbacks(watchdog); main.postDelayed(watchdog, 9000)
         audioTracks = emptyList(); subTracks = emptyList()
         autoSubDone = false; audioLangDone = false
