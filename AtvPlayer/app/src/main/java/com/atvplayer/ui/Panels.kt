@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -55,71 +56,67 @@ import kotlin.math.roundToInt
 // ====================== Liste de chaînes (moitié gauche) ======================
 
 @Composable
-fun ChannelPanel(
-    vm: MainViewModel,
-    nowSec: Long,
-    onOpenSettings: () -> Unit,
-    onRed: () -> Unit, onGreen: () -> Unit, onYellow: () -> Unit, onBlue: () -> Unit,
-) {
-    var query by remember { mutableStateOf("") }
-    var searching by remember { mutableStateOf(false) }
-    val list = remember(vm.channels, query) {
-        if (query.isBlank()) vm.channels else vm.channels.filter { it.name.contains(query, true) }
-    }
+fun ChannelPanel(vm: MainViewModel, nowSec: Long, onOpenSettings: () -> Unit) {
+    val list = vm.visible
     val state = rememberLazyListState()
-    LaunchedEffect(vm.channels, vm.current?.ref) {
-        if (query.isBlank()) {
-            val i = list.indexOfFirst { it.ref == vm.current?.ref }
-            if (i >= 0) state.scrollToItem((i - 2).coerceAtLeast(0))
-        }
-    }
+    LaunchedEffect(vm.channels) { vm.cursor = list.indexOfFirst { it.ref == vm.current?.ref }.coerceAtLeast(0) }
+    LaunchedEffect(vm.cursor, list.size) { if (list.isNotEmpty()) state.scrollToItem((vm.cursor - 3).coerceAtLeast(0)) }
     val clock by produceState(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())) {
         while (true) { delay(10_000); value = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
     }
 
     Column(
-        Modifier.fillMaxHeight().fillMaxWidth(0.47f).background(Pal.PanelDark)
+        Modifier.fillMaxHeight().fillMaxWidth(0.74f).background(Pal.PanelDark)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
-        // En-tête noir : bouquet + heure
-        Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        // En-tête noir : ◀ bouquet ▶ + heure
+        Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("◀", color = Pal.Accent, fontSize = 22.sp, modifier = Modifier.clickable { vm.stepBouquet(-1) }.padding(horizontal = 10.dp, vertical = 6.dp))
             Column(Modifier.weight(1f)) {
-                Text(vm.selected?.name?.removePrefix("★ ") ?: "Chaînes", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(vm.selected?.name?.removePrefix("★ ")?.let { if (vm.selected?.kind == 2) "Favoris" else it } ?: "Chaînes", color = Color.White, fontSize = 30.sp,
+                    fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text("${list.size} chaînes", color = Pal.Muted, fontSize = 12.sp)
             }
-            IconButton({ searching = !searching; if (!searching) query = "" }) { Icon(Icons.Default.Search, "Rechercher", tint = Pal.Muted) }
-            IconButton({ vm.refresh() }) { Icon(Icons.Default.Refresh, "Actualiser", tint = Pal.Muted) }
-            IconButton(onOpenSettings) { Icon(Icons.Default.Settings, "Réglages", tint = Pal.Muted) }
-            Text(clock, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light, modifier = Modifier.padding(start = 8.dp))
+            Text("▶", color = Pal.Accent, fontSize = 22.sp, modifier = Modifier.clickable { vm.stepBouquet(+1) }.padding(horizontal = 10.dp, vertical = 6.dp))
+            Spacer(Modifier.width(14.dp))
+            Text(clock, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light)
         }
-        // Onglets : bouquets
-        LazyRow(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A))) {
-            items(vm.categories) { b ->
-                val sel = b.ref == vm.selected?.ref
-                Column(Modifier.clickable { vm.selectBouquet(b) }) {
-                    Text(b.name.removePrefix("★ "), maxLines = 1, color = if (sel) Color.White else Pal.Muted, fontSize = 15.sp,
-                        fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (sel) Pal.Accent else Color.Transparent))
-                }
-            }
+        // Titres des colonnes
+        Row(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(start = 134.dp, end = 44.dp, top = 5.dp, bottom = 5.dp)) {
+            Text("Chaîne", color = Pal.Muted, fontSize = 12.sp, modifier = Modifier.weight(0.95f))
+            Text("Maintenant", color = Pal.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.35f))
+            Text("Ensuite", color = Pal.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
         }
-        if (searching) {
+        if (vm.searching) {
             OutlinedTextField(
-                query, { query = it }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
+                vm.query, { vm.query = it; vm.cursor = 0 }, singleLine = true, placeholder = { Text("Rechercher une chaîne") },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
         vm.error?.let { Text("Erreur : $it", color = MaterialTheme.colorScheme.error, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp)) }
         if (vm.loading) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Pal.Accent)
         LazyColumn(Modifier.weight(1f), state = state) {
-            items(list, key = { it.ref + it.number }) { ch ->
-                SkinRow(vm, ch, ch.ref == vm.current?.ref, nowSec, vm.isFavorite(ch), { vm.toggleFavorite(ch) }) {
-                    if (ch.ref == vm.current?.ref) vm.showList = false else vm.play(ch)
+            itemsIndexed(list, key = { _, ch -> ch.ref + ch.number }) { i, ch ->
+                SkinRow(vm, ch, i == vm.cursor, ch.ref == vm.current?.ref, nowSec, vm.isFavorite(ch), { vm.toggleFavorite(ch) }) {
+                    if (ch.ref == vm.current?.ref) vm.showList = false else { vm.cursor = i; vm.playCursor() }
                 }
             }
         }
-        Row(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-            ColorKeys(onRed, onGreen, onYellow, onBlue)
+        // Touches couleur de la liste : favoris / bouquets / satellites / recherche + actualiser, réglages
+        Row(Modifier.fillMaxWidth().background(Color.Black).navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
+                ColorKey(KeyRed, "Favoris") { vm.toggleFavorites() }
+                ColorKey(KeyGreen, "Bouquets") { vm.nextIn(vm.bouquets) }
+                ColorKey(KeyYellow, "Satellites") { vm.nextIn(vm.satellites) }
+                ColorKey(KeyBlue, "Recherche") { vm.searching = !vm.searching; if (!vm.searching) vm.query = "" }
+            }
+            Spacer(Modifier.weight(1f))
+            Row(Modifier.clickable { vm.refresh() }.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Refresh, null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Actualiser", color = Color.White, fontSize = 14.sp)
+            }
+            Row(Modifier.clickable(onClick = onOpenSettings).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Default.Settings, null, tint = Color.White, modifier = Modifier.size(20.dp)); Spacer(Modifier.width(6.dp)); Text("Réglages", color = Color.White, fontSize = 14.sp)
+            }
         }
     }
 }

@@ -41,13 +41,42 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     var next by mutableStateOf<Map<String, EpgEvent>>(emptyMap()); private set
     var current by mutableStateOf<Channel?>(null); private set
     var showList by mutableStateOf(true)
+    var settingsKeys: ((Int) -> Boolean)? = null
+    var settingsOpen by mutableStateOf(false)
+
+    // ----- Liste de chaînes pilotée comme sur un récepteur : curseur, bouquets, favoris, recherche -----
+    var query by mutableStateOf("")
+    var searching by mutableStateOf(false)
+    var cursor by mutableStateOf(0)
+    val visible: List<Channel> get() = if (query.isBlank()) channels else channels.filter { it.name.contains(query, true) }
+    private var beforeFav: Bouquet? = null
+
+    fun openList() { showList = true; cursor = visible.indexOfFirst { it.ref == current?.ref }.coerceAtLeast(0) }
+    fun moveCursor(d: Int) { val n = visible.size; if (n > 0) cursor = (cursor + d).coerceIn(0, n - 1) }
+    fun playCursor() { visible.getOrNull(cursor)?.let { play(it) }; showList = false }
+    fun stepBouquet(d: Int) {
+        val all = categories; if (all.isEmpty()) return
+        val i = all.indexOfFirst { it.ref == selected?.ref }.coerceAtLeast(0)
+        selectBouquet(all[((i + d) % all.size + all.size) % all.size])
+    }
+    /** Rouge : bascule entre les favoris et le bouquet précédent. */
+    fun toggleFavorites() {
+        if (selected?.kind == 2) (beforeFav ?: bouquets.firstOrNull())?.let { selectBouquet(it) }
+        else { beforeFav = selected; selectBouquet(Bouquet.Favorites) }
+    }
+    /** Vert : bouquet suivant (hors satellites). Jaune : satellite suivant. */
+    fun nextIn(list: List<Bouquet>) {
+        if (list.isEmpty()) return
+        val i = list.indexOfFirst { it.ref == selected?.ref }
+        selectBouquet(list[(i + 1) % list.size])
+    }
     var keyHandler: ((Int) -> Boolean)? = null
     var loading by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
 
     private var epgJob: Job? = null
 
-    init { if (config.host.isNotBlank()) refresh() }
+    init { if (config.host.isNotBlank()) refresh() else settingsOpen = true }
 
     fun saveConfig(c: BoxConfig) {
         prefs.saveConfig(c)
@@ -106,7 +135,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun selectBouquet(b: Bouquet) {
-        selected = b
+        selected = b; query = ""; cursor = 0
         epgJob?.cancel()
         requestedEpg.clear()
         if (b.kind == 2) {

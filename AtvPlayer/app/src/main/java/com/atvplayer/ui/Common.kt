@@ -81,7 +81,7 @@ fun ColorKeys(
 }
 
 @Composable
-private fun ColorKey(color: Color, label: String, onClick: () -> Unit) {
+fun ColorKey(color: Color, label: String, onClick: () -> Unit) {
     Row(Modifier.clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(22.dp).background(color))
         Spacer(Modifier.width(10.dp))

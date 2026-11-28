@@ -54,7 +54,7 @@ import org.videolan.libvlc.util.VLCVideoLayout
 enum class Panel { None, Audio, Subs, Image, Quality }
 
 @Composable
-fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
+fun PlayerScreen(vm: MainViewModel) {
     val ctx = LocalContext.current
     val activity = ctx as Activity
     val controller = remember { PlayerController(ctx.applicationContext, vm.prefs) }
@@ -108,6 +108,23 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
     // Touches de télécommande : couleurs, CH+/-, OK
     DisposableEffect(Unit) {
         vm.keyHandler = handler@{ code ->
+            if (vm.settingsOpen) return@handler vm.settingsKeys?.invoke(code) ?: false
+            if (vm.showList && panel == Panel.None) {
+                when (code) {
+                    KeyEvent.KEYCODE_DPAD_UP -> { vm.moveCursor(-1); return@handler true }
+                    KeyEvent.KEYCODE_DPAD_DOWN -> { vm.moveCursor(+1); return@handler true }
+                    KeyEvent.KEYCODE_DPAD_LEFT -> { vm.stepBouquet(-1); return@handler true }
+                    KeyEvent.KEYCODE_DPAD_RIGHT -> { vm.stepBouquet(+1); return@handler true }
+                    KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_PAGE_UP -> { vm.moveCursor(-9); return@handler true }
+                    KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_PAGE_DOWN -> { vm.moveCursor(+9); return@handler true }
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { vm.playCursor(); return@handler true }
+                    KeyEvent.KEYCODE_PROG_RED -> { vm.toggleFavorites(); return@handler true }
+                    KeyEvent.KEYCODE_PROG_GREEN -> { vm.nextIn(vm.bouquets); return@handler true }
+                    KeyEvent.KEYCODE_PROG_YELLOW -> { vm.nextIn(vm.satellites); return@handler true }
+                    KeyEvent.KEYCODE_PROG_BLUE -> { vm.searching = !vm.searching; if (!vm.searching) vm.query = ""; return@handler true }
+                    KeyEvent.KEYCODE_MENU -> { vm.settingsOpen = true; return@handler true }
+                }
+            }
             when (code) {
                 KeyEvent.KEYCODE_PROG_RED -> { toggle(Panel.Audio); true }
                 KeyEvent.KEYCODE_PROG_GREEN -> { toggle(Panel.Subs); true }
@@ -119,7 +136,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 KeyEvent.KEYCODE_DPAD_UP -> if (!vm.showList && panel == Panel.None) { vm.zap(+1); true } else false
                 KeyEvent.KEYCODE_DPAD_DOWN -> if (!vm.showList && panel == Panel.None) { vm.zap(-1); true } else false
                 KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER ->
-                    if (!vm.showList && panel == Panel.None) { vm.showList = true; true } else false
+                    if (!vm.showList && panel == Panel.None) { vm.openList(); true } else false
                 else -> false
             }
         }
@@ -149,7 +166,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
                 var accX = 0f
                 detectHorizontalDragGestures(
                     onDragStart = { accX = 0f },
-                    onDragEnd = { if (!vm.showList && panel == Panel.None && accX > 120f) vm.showList = true },
+                    onDragEnd = { if (!vm.showList && panel == Panel.None && accX > 120f) vm.openList() },
                 ) { _, dx -> accX += dx }
             }
             .pointerInput(Unit) {
@@ -195,7 +212,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             if (ch != null) SkinInfoBar(vm, ch, nowSec, controller, controller.live,
                 onRed = { toggle(Panel.Audio) }, onGreen = { toggle(Panel.Subs) },
                 onYellow = { toggle(Panel.Image) }, onBlue = { toggle(Panel.Quality) },
-                onList = { vm.showList = true },
+                onList = { vm.openList() },
             )
         }
 
@@ -211,11 +228,7 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
             enter = slideInHorizontally { -it } + fadeIn(),
             exit = slideOutHorizontally { -it } + fadeOut(),
         ) {
-            ChannelPanel(
-                vm, nowSec, onOpenSettings,
-                onRed = { toggle(Panel.Audio) }, onGreen = { toggle(Panel.Subs) },
-                onYellow = { toggle(Panel.Image) }, onBlue = { toggle(Panel.Quality) },
-            )
+            ChannelPanel(vm, nowSec) { vm.settingsOpen = true }
         }
 
         // Panneaux de réglage (à droite)
@@ -225,5 +238,8 @@ fun PlayerScreen(vm: MainViewModel, onOpenSettings: () -> Unit) {
         ) {
             SidePanel(panel, controller, subs, vm.current?.let { vm.now[it.key]?.begin }, onClose = { panel = Panel.None })
         }
+
+        // Réglages plein écran, comme le menu d'un récepteur
+        if (vm.settingsOpen) SettingsScreen(vm, controller, if (vm.config.host.isBlank()) 3 else 0) { vm.settingsOpen = false }
     }
 }

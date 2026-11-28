@@ -29,32 +29,46 @@ import kotlinx.coroutines.delay
 
 private val Hair = Color(0x1AFFFFFF)
 
-/** Ligne de la liste de chaînes (style MetrixHD) : sélection pleine en bleu, picon rectangulaire, barre fine. */
+/** Ligne de la liste (style MetrixHD / Enigma2) : chaîne | maintenant | ensuite. Curseur = bleu plein. */
 @Composable
 fun SkinRow(
-    vm: MainViewModel, ch: Channel, playing: Boolean, nowSec: Long,
+    vm: MainViewModel, ch: Channel, selected: Boolean, playing: Boolean, nowSec: Long,
     fav: Boolean, onFav: () -> Unit, onClick: () -> Unit,
 ) {
     val now = vm.now[ch.key]
+    val next = vm.next[ch.key]
     val e = vm.enc[ch.key]
     LaunchedEffect(ch.key, vm.selected?.ref) { vm.ensureEpg(ch) }
-    Column(Modifier.fillMaxWidth().background(if (playing) Pal.Accent else Color.Transparent).clickable(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().height(63.dp).padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("${ch.number}", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Light, modifier = Modifier.width(44.dp))
+    val sub = if (selected) Color(0xFFE6F2FA) else Pal.Muted
+    Column(Modifier.fillMaxWidth().background(if (selected) Pal.Accent else Color.Transparent).clickable(onClick = onClick)) {
+        Row(Modifier.fillMaxWidth().height(63.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (playing && !selected) "▶" else "", color = Pal.Accent, fontSize = 11.sp, modifier = Modifier.width(14.dp))
+            Text("${ch.number}", color = if (playing && !selected) Pal.Accent else Color.White, fontSize = 20.sp, fontWeight = FontWeight.Light, modifier = Modifier.width(44.dp))
             Picon(vm.api, ch, Modifier.size(width = 64.dp, height = 40.dp))
             Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (e == 'g' || e == 'w') { Coin(e == 'g', 16.dp); Spacer(Modifier.width(6.dp)) }
-                    Text(ch.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (now != null) Text("${fmtTime(now.begin)} – ${fmtTime(now.end)}", color = if (playing) Color.White else Pal.Muted, fontSize = 13.sp)
+            // Chaîne
+            Row(Modifier.weight(0.95f), verticalAlignment = Alignment.CenterVertically) {
+                if (e == 'g' || e == 'w') { Coin(e == 'g', 16.dp); Spacer(Modifier.width(6.dp)) }
+                Text(ch.name, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            // Maintenant
+            Column(Modifier.weight(1.35f).padding(end = 14.dp)) {
+                Row {
+                    Text(now?.title ?: "—", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (now != null) Text("${fmtTime(now.begin)} – ${fmtTime(now.end)}", color = sub, fontSize = 12.sp, modifier = Modifier.padding(start = 8.dp))
                 }
-                Text(now?.title ?: "—", color = Color.White.copy(alpha = if (playing) 1f else 0.9f), fontSize = 14.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(3.dp).background(Color(0x40FFFFFF))) {
-                    Box(Modifier.fillMaxWidth(now?.progress(nowSec) ?: 0f).height(3.dp).background(if (playing) Color.White else Pal.Accent))
+                Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(3.dp).background(Color(0x40FFFFFF))) {
+                    Box(Modifier.fillMaxWidth(now?.progress(nowSec) ?: 0f).height(3.dp).background(if (selected) Color.White else Pal.Accent))
                 }
             }
-            Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Pal.Amber else if (playing) Color.White else Pal.Muted,
+            // Ensuite
+            Column(Modifier.weight(1f).padding(end = 6.dp)) {
+                if (next != null) {
+                    Text(next.title, color = Color(0xFFD6DADF), fontSize = 14.sp, fontWeight = FontWeight.Light, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("${fmtTime(next.begin)} – ${fmtTime(next.end)}", color = sub, fontSize = 12.sp)
+                }
+            }
+            Icon(if (fav) Icons.Filled.Star else Icons.Outlined.StarBorder, "Favori", tint = if (fav) Pal.Amber else sub,
                 modifier = Modifier.size(40.dp).clickable(onClick = onFav).padding(9.dp))
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Hair))
@@ -96,17 +110,17 @@ fun SkinInfoBar(
         }
     }
     Column(Modifier.fillMaxWidth()) {
+        // Affiche TMDB posée sur le bord de la barre
+        if (poster != null) {
+            AsyncImage(model = poster, contentDescription = now?.title, contentScale = ContentScale.Crop,
+                modifier = Modifier.padding(start = 34.dp, bottom = 10.dp).size(width = 112.dp, height = 168.dp).border(1.dp, Pal.Accent))
+        }
         Row(Modifier.fillMaxWidth().background(Pal.Bar).padding(start = 34.dp, end = 34.dp, top = 22.dp, bottom = 14.dp)) {
-            if (poster != null) {
-                AsyncImage(model = poster, contentDescription = now?.title, contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(width = 112.dp, height = 168.dp).border(1.dp, Pal.Accent))
-                Spacer(Modifier.width(26.dp))
-            }
+            Picon(vm.api, ch, Modifier.size(width = 132.dp, height = 82.dp))
+            Spacer(Modifier.width(26.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.background(Pal.Accent).padding(horizontal = 9.dp, vertical = 3.dp)) { Text("${ch.number}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }
-                    Spacer(Modifier.width(14.dp))
-                    Picon(vm.api, ch, Modifier.size(width = 64.dp, height = 40.dp))
                     Spacer(Modifier.width(14.dp))
                     Text(ch.name, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (q.isNotEmpty()) OutBox(q)
