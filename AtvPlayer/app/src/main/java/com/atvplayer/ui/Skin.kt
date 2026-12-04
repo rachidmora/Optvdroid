@@ -41,10 +41,10 @@ fun SkinRow(
     LaunchedEffect(ch.key, vm.selected?.ref) { vm.ensureEpg(ch) }
     val sub = if (selected) Color(0xFFE6F2FA) else Pal.Muted
     Column(Modifier.fillMaxWidth().background(if (selected) Pal.Accent else Color.Transparent).clickable(onClick = onClick)) {
-        Row(Modifier.fillMaxWidth().height(63.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().height(76.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (playing && !selected) "▶" else "", color = Pal.Accent, fontSize = 11.sp, modifier = Modifier.width(14.dp))
             Text("${ch.number}", color = if (playing && !selected) Pal.Accent else Color.White, fontSize = 20.sp, fontWeight = FontWeight.Light, modifier = Modifier.width(44.dp))
-            Picon(vm.api, ch, Modifier.size(width = 64.dp, height = 40.dp))
+            Picon(vm.api, ch, Modifier.size(width = 104.dp, height = 62.dp))
             Spacer(Modifier.width(14.dp))
             // Chaîne
             Row(Modifier.weight(0.95f), verticalAlignment = Alignment.CenterVertically) {
@@ -115,9 +115,9 @@ fun SkinInfoBar(
             AsyncImage(model = poster, contentDescription = now?.title, contentScale = ContentScale.Crop,
                 modifier = Modifier.padding(start = 34.dp, bottom = 10.dp).size(width = 112.dp, height = 168.dp).border(1.dp, Pal.Accent))
         }
-        Row(Modifier.fillMaxWidth().background(Pal.Bar).padding(start = 34.dp, end = 34.dp, top = 22.dp, bottom = 14.dp)) {
-            Picon(vm.api, ch, Modifier.size(width = 132.dp, height = 82.dp))
-            Spacer(Modifier.width(26.dp))
+        Row(Modifier.fillMaxWidth().background(Pal.Bar).padding(start = 33.dp, end = 34.dp, top = 18.dp, bottom = 16.dp)) {
+            Picon(vm.api, ch, Modifier.size(width = 220.dp, height = 132.dp).align(Alignment.CenterVertically))
+            Spacer(Modifier.width(28.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.background(Pal.Accent).padding(horizontal = 9.dp, vertical = 3.dp)) { Text("${ch.number}", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold) }

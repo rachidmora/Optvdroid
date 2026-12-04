@@ -82,7 +82,7 @@ fun ChannelPanel(vm: MainViewModel, nowSec: Long, onOpenSettings: () -> Unit) {
             Text(clock, color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Light)
         }
         // Titres des colonnes
-        Row(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(start = 134.dp, end = 44.dp, top = 5.dp, bottom = 5.dp)) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF0A0A0A)).padding(start = 174.dp, end = 44.dp, top = 5.dp, bottom = 5.dp)) {
             Text("Chaîne", color = Pal.Muted, fontSize = 12.sp, modifier = Modifier.weight(0.95f))
             Text("Maintenant", color = Pal.Accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1.35f))
             Text("Ensuite", color = Pal.Muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
